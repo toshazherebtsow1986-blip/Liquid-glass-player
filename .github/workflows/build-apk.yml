@@ -111,6 +111,20 @@ jobs:
           VIEW_FILE=$(find "$PROJECT_DIR" -name GlassPlayerView.kt | head -n 1)
           if [ -n "$VIEW_FILE" ]; then nl -ba "$VIEW_FILE" | sed -n '1,110p'; else echo "GlassPlayerView.kt not found"; fi
 
+      - name: Package extracted project sources
+        if: always()
+        run: |
+          tar -czf project-source.tar.gz -C extracted .
+
+      - name: Upload extracted project sources
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Glass-Player-Source
+          path: project-source.tar.gz
+          if-no-files-found: warn
+          retention-days: 3
+
       - name: Install Android SDK
         run: |
           export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
