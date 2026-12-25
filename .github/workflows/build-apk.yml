@@ -111,19 +111,11 @@ jobs:
           VIEW_FILE=$(find "$PROJECT_DIR" -name GlassPlayerView.kt | head -n 1)
           if [ -n "$VIEW_FILE" ]; then nl -ba "$VIEW_FILE" | sed -n '1,110p'; else echo "GlassPlayerView.kt not found"; fi
 
-      - name: Package extracted project sources
-        if: always()
+      - name: Apply native liquid-glass lens material
         run: |
-          tar -czf project-source.tar.gz -C extracted .
-
-      - name: Upload extracted project sources
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: Glass-Player-Source
-          path: project-source.tar.gz
-          if-no-files-found: warn
-          retention-days: 3
+          python3 .github/scripts/apply_liquid_glass.py "$PROJECT_DIR"
+          echo "===== LIQUID GLASS PATCH VERIFIED ====="
+          grep -nE 'sampleAccent|updateGlassMotion|lensBend|Fresnel response|chromatic edge separation' "$PROJECT_DIR/app/src/main/java/ru/anton/glassplayer/GlassPlayerView.kt"
 
       - name: Install Android SDK
         run: |
