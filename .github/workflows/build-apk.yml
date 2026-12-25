@@ -45,17 +45,66 @@ jobs:
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Found project: $PROJECT_DIR"
 
-          VIEW_FILE=$(find "$PROJECT_DIR" -name GlassPlayerView.kt | head -n 1)
-          if [ -z "$VIEW_FILE" ]; then echo "GlassPlayerView.kt not found"; exit 1; fi
-          python3 - "$VIEW_FILE" <<'PY'
+          python3 - "$PROJECT_DIR" <<'PY'
           from pathlib import Path
           import sys
-          p = Path(sys.argv[1])
-          s = p.read_text()
-          s = s.replace("import android.animation.AnimatorListenerAdapter\\nimport android.animation.AnimatorListenerAdapter\\n", "import android.animation.AnimatorListenerAdapter\\n")
-          s = s.replace("import android.view.animation.TimeInterpolator", "import android.animation.TimeInterpolator")
-          s = s.replace("cos(11.5f * input)", "cos((11.5f * input).toDouble()).toFloat()")
-          p.write_text(s)
+
+          root = Path(sys.argv[1])
+          changed_files = []
+
+          for source in root.rglob("*.kt"):
+              original = source.read_text(encoding="utf-8")
+              output = []
+              seen_imports = set()
+
+              for line in original.splitlines(keepends=True):
+                  stripped = line.strip()
+
+                  if stripped == "import android.view.animation.TimeInterpolator":
+                      line = line.replace(
+                          "import android.view.animation.TimeInterpolator",
+                          "import android.animation.TimeInterpolator"
+                      )
+                      stripped = line.strip()
+
+                  if stripped.startswith("import "):
+                      if stripped in seen_imports:
+                          continue
+                      seen_imports.add(stripped)
+
+                  line = line.replace(
+                      "cos(11.5f * input)",
+                      "cos((11.5f * input).toDouble()).toFloat()"
+                  )
+                  output.append(line)
+
+              updated = "".join(output)
+              if updated != original:
+                  source.write_text(updated, encoding="utf-8")
+                  changed_files.append(str(source))
+
+          view_files = list(root.rglob("GlassPlayerView.kt"))
+          if not view_files:
+              raise SystemExit("ERROR: GlassPlayerView.kt not found")
+
+          for source in view_files:
+              content = source.read_text(encoding="utf-8")
+              duplicate_imports = [
+                  line for line in content.splitlines()
+                  if line.strip() == "import android.animation.AnimatorListenerAdapter"
+              ]
+              if len(duplicate_imports) != 1:
+                  raise SystemExit(
+                      f"ERROR: expected one AnimatorListenerAdapter import in {source}, "
+                      f"found {len(duplicate_imports)}"
+                  )
+              if "import android.view.animation.TimeInterpolator" in content:
+                  raise SystemExit(f"ERROR: wrong TimeInterpolator import remains in {source}")
+              if "cos(11.5f * input)" in content:
+                  raise SystemExit(f"ERROR: unpatched spring expression remains in {source}")
+
+          print("Patched Kotlin files:", changed_files)
+          print("Kotlin source validation passed.")
           PY
 
           echo "===== GlassPlayerView.kt (lines 1-110) ====="
