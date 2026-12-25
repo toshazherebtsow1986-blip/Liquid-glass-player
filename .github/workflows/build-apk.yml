@@ -45,6 +45,19 @@ jobs:
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Found project: $PROJECT_DIR"
 
+          VIEW_FILE=$(find "$PROJECT_DIR" -name GlassPlayerView.kt | head -n 1)
+          if [ -z "$VIEW_FILE" ]; then echo "GlassPlayerView.kt not found"; exit 1; fi
+          python3 - "$VIEW_FILE" <<'PY'
+          from pathlib import Path
+          import sys
+          p = Path(sys.argv[1])
+          s = p.read_text()
+          s = s.replace("import android.animation.AnimatorListenerAdapter\\nimport android.animation.AnimatorListenerAdapter\\n", "import android.animation.AnimatorListenerAdapter\\n")
+          s = s.replace("import android.view.animation.TimeInterpolator", "import android.animation.TimeInterpolator")
+          s = s.replace("cos(11.5f * input)", "cos((11.5f * input).toDouble()).toFloat()")
+          p.write_text(s)
+          PY
+
           echo "===== GlassPlayerView.kt (lines 1-110) ====="
           VIEW_FILE=$(find "$PROJECT_DIR" -name GlassPlayerView.kt | head -n 1)
           if [ -n "$VIEW_FILE" ]; then nl -ba "$VIEW_FILE" | sed -n '1,110p'; else echo "GlassPlayerView.kt not found"; fi
